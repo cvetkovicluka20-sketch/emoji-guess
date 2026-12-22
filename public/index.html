@@ -328,22 +328,32 @@
     canvas.confetti { display: none; }
   }
 </style>
+<style>
+/* clean layout: no camera, game on top, bottom left free for TikTok comments */
+.screen { padding-bottom: 30vh; box-sizing: border-box; }
+.cam { flex: 0 0 120px !important; }
+#video, #camOff, #flipBtn, #camBtn, .zig, #cheat, .feed { display: none !important; }
+.cam .title { top: calc(44px + env(safe-area-inset-top)); transform: translateX(-50%); white-space: nowrap; }
+.cam .badge { top: auto !important; bottom: 6px; }
+.cam .controls { top: auto; bottom: 4px; left: auto; right: 10px; flex-direction: row; transform: none; }
+.sticker { transform: none !important; }
+</style>
 </head>
 <body>
 
 <section class="setup" id="setup">
   <div class="logo">🤔🎉</div>
-  <h1>Emoji Guess<br><span class="ar">خمّن الإيموجي</span></h1>
-  <p>Viewers guess the emoji puzzle in the comments. First correct guess wins points.<br><span class="ar">المشاهدون يخمنون في التعليقات، وأول إجابة صحيحة تفوز بالنقاط.</span></p>
-  <label for="username">Your TikTok username · اسم حساب تيك توك</label>
+  <h1>Emoji Guess<br></h1>
+  <p>Viewers guess the emoji puzzle in the comments. First correct guess wins points.<br></p>
+  <label for="username">Your TikTok username </label>
   <input id="username" placeholder="username (without @)" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
   <div class="err" id="setupErr"></div>
-  <button class="btn" id="startBtn">Start game · ابدأ اللعبة</button>
-  <button class="btn quiet" id="testBtn">Try it without TikTok · جرّب بدون تيك توك</button>
+  <button class="btn" id="startBtn">Start game </button>
+  <button class="btn quiet" id="testBtn">Try it without TikTok </button>
   <p class="steps">
-    <b>1.</b> Tap Start and allow the camera.<br>
+    <b>1.</b> Tap Start.<br>
     <b>2.</b> In TikTok, tap LIVE and choose <b>Screen share</b> (sometimes called Mobile gaming).<br>
-    <b>3.</b> Come back to this page. Viewers now see you and the game.<br>
+    <b>3.</b> Come back to this page. Viewers now see the game.<br>
     <b>Tip:</b> add this page to your Home Screen and open it from there to hide the browser bar.
   </p>
 </section>
@@ -352,8 +362,8 @@
   <div class="cam off" id="cam">
     <video id="video" autoplay playsinline muted></video>
     <div class="cam-off" id="camOff">Camera is off.<br>Tap the camera button to turn it on.</div>
-    <div class="title">🤔 Emoji Guess · <span class="ar">خمّن الإيموجي</span></div>
-    <div class="cheat" id="cheat">🌹 Rose = cheat! reveals a letter<span class="ar">وردة = غش! تكشف لك حرف</span></div>
+    <div class="title">🤔 Emoji Guess · </div>
+    <div class="cheat" id="cheat">🌹 Rose = cheat! reveals a letter</div>
     <span class="badge" id="status">Not connected</span>
     <button class="flip" id="flipBtn" aria-label="Switch camera">🔄</button>
     <div class="controls" id="controls">
@@ -383,7 +393,7 @@
     </div>
 
     <div class="tiles" id="tiles"></div>
-    <div class="message prompt" id="message">💬 Type your guess in the comments · اكتب إجابتك في التعليقات</div>
+    <div class="message prompt" id="message">💬 Type your guess in the comments </div>
     <div class="boost" id="boost"></div>
 
     <div class="podium" id="podium"></div>
@@ -395,7 +405,7 @@
   <div class="card">
     <div class="trophy">🏆</div>
     <div class="name" id="winName"></div>
-    <div class="sub">got it first! · أول من عرفها</div>
+    <div class="sub">got it first! </div>
     <div class="pts" id="winPts"></div>
     <div class="streak" id="winStreak"></div>
   </div>
@@ -418,7 +428,7 @@ const HINT_EVERY = 12;      // reveal a letter every N seconds
 const PAUSE_SECONDS = 6;    // pause after each round
 const SCORE_KEY = 'emoji-guess-scores';
 const NAME_KEY = 'emoji-guess-username';
-const PROMPT = '💬 Type your guess in the comments · اكتب إجابتك في التعليقات';
+const PROMPT = '💬 Type your guess in the comments ';
 // Gifts = cheats. Every gift reveals letters for everyone; the gifter gets double points if they win.
 const COINS_PER_LETTER = 5;    // 1 letter per gift, +1 more for every 5 coins (a Rose is 1 coin)
 const MAX_GIFT_LETTERS = 3;    // most letters one gift can reveal
@@ -609,7 +619,7 @@ function isCorrect(comment) {
     c === a || tight === a.replace(/ /g, '') || (' ' + c + ' ').includes(' ' + a + ' '));
 }
 
-const CAT_AR = { 'Movie': 'فيلم', 'Song': 'أغنية', 'Saying': 'مثل', 'Silly': 'خفيف', 'Animal': 'حيوان', 'Brand': 'ماركة', 'Pinoy food': 'أكل فلبيني', 'Pinoy place': 'مكان فلبيني', 'Pinoy word': 'كلمة فلبينية' };
+const CAT_AR = {};
 const catLabel = (c) => c && CAT_AR[c] ? c + ' · ' + CAT_AR[c] : c;
 
 // ---------- rounds ----------
@@ -641,7 +651,7 @@ function nextRound() {
   phase = 'playing';
 
   $('takeover').classList.remove('show');
-  $('round').replaceChildren(document.createTextNode('Round ' + round + ' · '), Object.assign(document.createElement('span'), { className: 'ar', textContent: 'جولة ' + round }));
+    $('round').textContent = 'Round ' + round;
   $('clue').textContent = current.clue;
   const cat = $('cat');
   cat.textContent = (current.hard ? '🔥 ' : '') + catLabel(current.cat);
@@ -729,7 +739,7 @@ function handleGift(g) {
   sound.play('gift');
   const what = g.count > 1 ? g.count + '× ' + g.giftName : g.giftName;
   const line = got ? (got === 1 ? '1 letter revealed' : got + ' letters revealed') : 'thank you!';
-  showGiftToast('🎁 ' + g.nickname + ' sent ' + what + ' · ' + line, BOOST_MULTIPLIER + '× points if they win · نقاط مضاعفة');
+  showGiftToast('🎁 ' + g.nickname + ' sent ' + what + ' · ' + line, BOOST_MULTIPLIER + '× points if they win ');
 }
 
 const CHEAT_HTML = $('cheat').innerHTML;
@@ -772,16 +782,16 @@ function endRound(winner) {
     renderPodium();
     box.classList.add('win');
     $('sticker').classList.add('win');
-    setMessage('🏆 ' + winner.nickname + ' got it! · عرفها +' + pts, 'win');
+    setMessage('🏆 ' + winner.nickname + ' got it! +' + pts, 'win');
     streak = winner.user === lastWinner ? streak + 1 : 1;
     lastWinner = winner.user;
     showTakeover(winner.nickname, pts, streak);
-    sound.play('win');
+    if (streak % 5 === 0) banger(); else sound.play('win');
     confetti();
   } else {
     box.classList.add('missed');
     $('sticker').classList.add('missed');
-    setMessage('Nobody got it · ما أحد عرفها', 'missed');
+    setMessage('Nobody got it ', 'missed');
     lastWinner = null; streak = 0;
     sound.play('miss');
   }
@@ -951,7 +961,6 @@ function begin(username) {
   $('musicBtn').style.opacity = sound.isMusicOn() ? '' : '0.4';
   connectLive(username);
   if (!username) $('status').textContent = 'Test mode';
-  startCamera();
   nextRound();
 }
 
@@ -1000,6 +1009,32 @@ document.addEventListener('keydown', (e) => {
 });
 
 renderPodium();
+</script>
+<script>
+// Streak song: uses audio/banger.mp3 if you add one, otherwise a built-in beat.
+function banger() {
+  const beat = () => {
+    const c = new (window.AudioContext || window.webkitAudioContext)();
+    const note = (f, t, d, type, v) => {
+      const o = c.createOscillator(), g = c.createGain(), s = c.currentTime + t;
+      o.type = type; o.frequency.setValueAtTime(f, s);
+      if (type === 'sine') o.frequency.exponentialRampToValueAtTime(40, s + d);
+      g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(0.001, s + d);
+      o.connect(g).connect(c.destination); o.start(s); o.stop(s + d);
+    };
+    const lead = [440, 440, 523, 659, 587, 523, 494, 392];
+    for (let i = 0; i < 32; i++) {
+      const t = i * 0.23;
+      if (i % 2 === 0) note(150, t, 0.2, 'sine', 0.8);
+      note(lead[i % 8], t, 0.18, 'square', 0.12);
+      note(lead[(i >> 2) % 8] / 4, t + 0.11, 0.1, 'sawtooth', 0.2);
+    }
+    setTimeout(() => c.close(), 8000);
+  };
+  if (document.getElementById('muteBtn').textContent === '🔇') return;
+  const a = new Audio('audio/banger.mp3');
+  a.play().then(() => setTimeout(() => a.pause(), 8000)).catch(beat);
+}
 </script>
 </body>
 </html>
