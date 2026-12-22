@@ -338,6 +338,38 @@
 .cam .controls { top: auto; bottom: 4px; left: auto; right: 10px; flex-direction: row; transform: none; }
 .sticker { transform: none !important; }
 </style>
+<style>
+/* neon theme */
+body, .screen, .game, .cam { background: #0b0620 !important; }
+.screen { background: linear-gradient(-45deg,#12002e,#5b0fbf,#c4126f,#0a2a6b) !important; background-size: 300% 300% !important; animation: flow 9s ease infinite; }
+.game, .cam { background: transparent !important; }
+@keyframes flow { 0%,100% { background-position: 0 50% } 50% { background-position: 100% 50% } }
+.cam .title { background: #ffe600; color: #12002e; font-size: 1.5rem; box-shadow: 0 0 24px #ffe600aa; }
+.sticker { border: 4px solid #00f0ff; box-shadow: 0 0 28px #00f0ffaa; }
+.sticker .clue { animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: scale(1.09) } }
+.tile { box-shadow: 0 0 12px #ff2bd6aa; }
+#message.prompt { background: #39ff88; color: #06210f; font-weight: 800; font-size: 1rem; border-radius: 99px; padding: 10px 16px; margin: 10px 12px; animation: bob 1.2s ease-in-out infinite; }
+</style>
+<style>
+.stage { flex: 0 0 auto !important; padding: 34px 0 28px !important; }
+.sticker .clue { font-size: 4rem !important; }
+#message { text-align: center; }
+.podium { margin-top: 18px; }
+</style>
+<style>
+.follow { text-align: center; background: #ff2b6e; color: #fff; font-weight: 800; border-radius: 99px; padding: 5px 16px; margin: 0 auto 8px; width: max-content; box-shadow: 0 0 18px #ff2b6eaa; }
+.stage { padding: 24px 0 18px !important; }
+.sticker .clue { font-size: 3.6rem !important; }
+.top3 { text-align: center; color: #ffe600; font-weight: 800; margin-top: 8px; }
+.podium { margin-top: 4px !important; }
+#mascot { position: fixed; right: 12px; bottom: 16vh; z-index: 30; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; }
+#mascot svg { width: 92px; height: 92px; }
+#mascot.talk svg { animation: hop .4s ease-in-out 5; }
+@keyframes hop { 50% { transform: translateY(-12px) rotate(6deg) } }
+#bubble { background: #fff; color: #12002e; font-weight: 800; border-radius: 18px 18px 4px 18px; padding: 8px 12px; max-width: 190px; margin-bottom: 56px; overflow-wrap: anywhere; }
+.setup:not(.hidden) ~ #mascot { display: none; }
+</style>
 </head>
 <body>
 
@@ -362,7 +394,7 @@
   <div class="cam off" id="cam">
     <video id="video" autoplay playsinline muted></video>
     <div class="cam-off" id="camOff">Camera is off.<br>Tap the camera button to turn it on.</div>
-    <div class="title">🤔 Emoji Guess · </div>
+    <div class="title">🔥 GUESS THE EMOJI</div>
     <div class="cheat" id="cheat">🌹 Rose = cheat! reveals a letter</div>
     <span class="badge" id="status">Not connected</span>
     <button class="flip" id="flipBtn" aria-label="Switch camera">🔄</button>
@@ -377,6 +409,7 @@
   <div class="zig" aria-hidden="true"></div>
 
   <div class="game">
+    <div class="follow">➕ FOLLOW TO PARTICIPATE</div>
     <div class="top">
       <span class="round" id="round">Round 1</span>
       <div class="ring" id="ring">
@@ -393,9 +426,10 @@
     </div>
 
     <div class="tiles" id="tiles"></div>
-    <div class="message prompt" id="message">💬 Type your guess in the comments </div>
+    <div class="message prompt" id="message">👇 Can you guess it? Comment NOW! </div>
     <div class="boost" id="boost"></div>
 
+    <div class="top3">🏆 TOP 3 LEADERBOARD 🏆</div>
     <div class="podium" id="podium"></div>
     <ul class="feed" id="feed"></ul>
   </div>
@@ -428,7 +462,7 @@ const HINT_EVERY = 12;      // reveal a letter every N seconds
 const PAUSE_SECONDS = 6;    // pause after each round
 const SCORE_KEY = 'emoji-guess-scores';
 const NAME_KEY = 'emoji-guess-username';
-const PROMPT = '💬 Type your guess in the comments ';
+const PROMPT = '👇 Can you guess it? Comment NOW! ';
 // Gifts = cheats. Every gift reveals letters for everyone; the gifter gets double points if they win.
 const COINS_PER_LETTER = 5;    // 1 letter per gift, +1 more for every 5 coins (a Rose is 1 coin)
 const MAX_GIFT_LETTERS = 3;    // most letters one gift can reveal
@@ -636,7 +670,7 @@ function nextRound() {
   clearTimeout(pauseTimer);
   if (!queue.length) queue = shuffle(window.PUZZLES.slice());
   const p = queue.pop();
-  current = {
+  current = { img: p.img,
     cat: p.cat || '',
     hard: !!p.hard,
     clue: p.clue,
@@ -786,6 +820,7 @@ function endRound(winner) {
     streak = winner.user === lastWinner ? streak + 1 : 1;
     lastWinner = winner.user;
     showTakeover(winner.nickname, pts, streak);
+    mascotSay(winner.user, streak);
     if (streak % 5 === 0) banger(); else sound.play('win');
     confetti();
   } else {
@@ -940,6 +975,7 @@ function connectLive(username) {
     socket = io();
     socket.on('comment', handleComment);
     socket.on('gift', handleGift);
+    socket.on('like', (l) => addLikes(l.count));
     socket.on('status', (s) => {
       const el = $('status');
       if (s.error) el.textContent = '⚠️ ' + s.error;
@@ -1035,6 +1071,130 @@ function banger() {
   const a = new Audio('audio/banger.mp3');
   a.play().then(() => setTimeout(() => a.pause(), 8000)).catch(beat);
 }
+</script>
+<div id="mascot"><div id="bubble">Guess the emoji! 👀</div>
+<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="50" y1="6" x2="50" y2="24" stroke="#00f0ff" stroke-width="4"/><circle cx="50" cy="8" r="6" fill="#ffe600"/><rect x="12" y="22" width="76" height="70" rx="30" fill="#00f0ff"/><circle cx="36" cy="50" r="10" fill="#fff"/><circle cx="64" cy="50" r="10" fill="#fff"/><circle cx="38" cy="52" r="5" fill="#12002e"/><circle cx="62" cy="52" r="5" fill="#12002e"/><path d="M34 68 Q50 86 66 68Z" fill="#12002e"/></svg></div>
+<script>
+// Mascot: praises the winner by name, in a bubble and out loud.
+const LINES = ['Nice one, {n}!', 'Big brain, {n}!', '{n} is on fire!', 'Too fast, {n}!', 'Clean guess, {n}!', 'W {n}!'];
+function mascotSay(name, streak) {
+  const line = (streak >= 5 ? '{n} is unstoppable!' : LINES[Math.floor(Math.random() * LINES.length)]).replace('{n}', name);
+  document.getElementById('bubble').textContent = line;
+  const m = document.getElementById('mascot');
+  m.classList.remove('talk'); void m.offsetWidth; m.classList.add('talk');
+  if ('speechSynthesis' in window && document.getElementById('muteBtn').textContent !== '🔇') {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(line.replace(/[._]/g, ' '));
+    u.lang = 'en-US'; u.pitch = 1.4;
+    speechSynthesis.speak(u);
+  }
+}
+// iPhone only allows speech after a tap, so unlock it on the Start button.
+document.getElementById('startBtn').addEventListener('click', () => { if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); });
+</script>
+<style>
+.sticker { width: 88% !important; min-height: 190px; display: grid !important; place-items: center; }
+.sticker .clue img { display: block; max-width: 220px; max-height: 140px; }
+.podium, .top3 { display: none !important; }
+.board { margin: 10px auto 0 12px; width: 58%; background: #170b45; border: 2px solid #8b6bff; border-radius: 16px; padding: 8px 10px; color: #fff; font-weight: 800; font-size: .85rem; }
+.board h3 { color: #ffe600; font-size: .9rem; margin: 0 0 4px; }
+.board p { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0; overflow: hidden; white-space: nowrap; }
+.board small { color: #39ff88; }
+.takeover { display: none !important; }
+#message.first { background: #170b45; color: #fff; border: 2px solid #8b6bff; border-radius: 99px; margin: 10px 12px; padding: 10px; font-weight: 800; flex: 0 0 auto; min-height: 42px; line-height: 1.3; }
+#mascot { bottom: 12vh; flex-direction: column; align-items: center; }
+#bubble { margin: 0; order: 2; max-width: 150px; }
+</style>
+<script>
+// Logo rounds: put PNG files in public/logos with these names.
+const LOGOS = ['apple','nike','adidas','huawei','samsung','mcdonalds','spotify','youtube','tiktok','playstation','netflix','google','instagram','snapchat','puma'];
+LOGOS.forEach((name) => {
+  const img = new Image();
+  img.onload = () => {
+    if (!window.hasLogos) { window.PUZZLES.length = 0; window.hasLogos = true; }
+    window.PUZZLES.push({ cat: 'Logo', clue: ' ', img: img.src, answers: [name] });
+  };
+  img.src = 'logos/' + name + '.png';
+});
+const q = (s) => document.querySelector(s);
+q('.podium').insertAdjacentHTML('afterend', '<div class="board"><h3>👑 TOP 3 · PTS</h3><div id="rows"></div><small id="count">0 correct</small></div>');
+let correct = 0, startedAt = Date.now();
+function drawBoard() {
+  const top = Object.entries(scores).sort((a, b) => b[1].pts - a[1].pts).slice(0, 3);
+  q('#rows').replaceChildren(...[0, 1, 2].map((i) => {
+    const p = document.createElement('p'), n = document.createElement('span'), s = document.createElement('span');
+    n.textContent = (i + 1) + '. ' + (top[i] ? '@' + top[i][0] : '---');
+    s.textContent = top[i] ? top[i][1].pts : '';
+    p.append(n, s); return p;
+  }));
+}
+new MutationObserver(drawBoard).observe(q('#podium'), { childList: true });
+drawBoard();
+new MutationObserver(() => {
+  startedAt = Date.now();
+  q('.cam .title').textContent = current.img ? '🔥 GUESS THE LOGO' : '🔥 GUESS THE EMOJI';
+  q('#message').classList.remove('first');
+  if (current.img && !q('#clue img')) { const i = new Image(); i.src = current.img; q('#clue').append(i); }
+}).observe(q('#clue'), { childList: true });
+const finishRound = endRound;
+endRound = function (winner) {
+  if (phase !== 'playing') return;
+  finishRound(winner);
+  q('.cam .title').textContent = '✅ THE ANSWER!';
+  if (winner) {
+    q('#count').textContent = ++correct + ' correct';
+    q('#message').textContent = '1ST  @' + winner.user + '  ·  ' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's';
+    q('#message').classList.add('first');
+  }
+};
+</script>
+<style>
+#break { position: fixed; left: 5%; right: 5%; top: 18%; z-index: 40; display: none; background: #fff; color: #12002e; border: 4px solid #8b6bff; border-radius: 24px; padding: 22px 16px; text-align: center; font-weight: 800; }
+#break.on { display: flex; flex-direction: column; justify-content: center; min-height: 50%; }
+#message { flex: 0 0 auto; }
+#break h2 { font-size: 2rem; margin: 0 0 6px; }
+#break .bar { height: 22px; background: #e5dcff; border-radius: 99px; overflow: hidden; margin: 14px 0 8px; }
+#break .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ff2b6e,#ffb000); transition: width .3s; }
+#break .num { font-size: 2.2rem; }
+</style>
+<div id="break"><h2>⏸ BREAK TIME!</h2><div>Tap the screen: get <span id="goal"></span> LIKES to continue ❤️</div><div class="bar"><i id="fill"></i></div><div class="num" id="likes"></div></div>
+<script>
+// Like break: change these three numbers to taste.
+const BREAK_EVERY = 4;     // rounds between breaks
+const LIKE_GOAL = 100;     // likes needed
+const BREAK_MAX = 60;      // seconds, then the game continues anyway
+let inBreak = false, likes = 0, played = 0, breakTimer = null;
+function drawLikes() {
+  document.getElementById('likes').textContent = likes + ' / ' + LIKE_GOAL;
+  document.getElementById('fill').style.width = Math.min(100, likes / LIKE_GOAL * 100) + '%';
+}
+function endBreak() {
+  if (!inBreak) return;
+  inBreak = false; clearTimeout(breakTimer);
+  document.getElementById('break').classList.remove('on');
+  goOn();
+}
+function addLikes(n) {
+  if (!inBreak) return;
+  likes += n; drawLikes();
+  if (likes >= LIKE_GOAL) endBreak();
+}
+const goOn = nextRound;
+nextRound = function () {
+  if (inBreak) return endBreak();   // skip button ends the break
+  if (played && played % BREAK_EVERY === 0) {
+    played = 0; inBreak = true; likes = 0; phase = 'break';
+    clearInterval(tick); clearTimeout(pauseTimer);
+    document.getElementById('goal').textContent = LIKE_GOAL;
+    document.getElementById('break').classList.add('on');
+    drawLikes();
+    breakTimer = setTimeout(endBreak, BREAK_MAX * 1000);
+    return;
+  }
+  played++; goOn();
+};
+// The skip button was bound to the old function, so end a break from here too.
+document.getElementById('skipBtn').addEventListener('click', endBreak, true);
 </script>
 </body>
 </html>
