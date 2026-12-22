@@ -81,6 +81,7 @@ function createSession(username) {
     }, RETRY_MS);
   };
 
+  const emitLike = (d) => io.to(room(username)).emit('like', { count: Number(d?.likeCount ?? d?.count ?? 1) || 1 });
   function emitChat(user, comment) {
     comment = String(comment || '').trim();
     if (!comment) return;
@@ -125,7 +126,8 @@ function createSession(username) {
         const d = msg.data ?? msg.message ?? msg.payload ?? msg;
         if (logged < 6) { logged++; console.log(`[@${username}] event ${type || '?'} keys=${Object.keys(d || {}).slice(0, 12).join(',')}`); }
         const user = d?.user || d?.userIdentity || msg.user;
-        if (/chat/i.test(type) || (d?.comment !== undefined && user)) emitChat(user, d.comment ?? d.content);
+        if (/like/i.test(type)) emitLike(d);
+        else if (/chat/i.test(type) || (d?.comment !== undefined && user)) emitChat(user, d.comment ?? d.content);
         else if (/gift/i.test(type) || d?.giftId !== undefined || d?.giftDetails) emitGift(user, d);
       }
     });
@@ -160,6 +162,7 @@ function createSession(username) {
     if (s.connection) s.connection.removeAllListeners();
     const connection = new TikTokLiveConnection(username, { enableExtendedGiftInfo: true });
     s.connection = connection;
+    connection.on(WebcastEvent.LIKE, emitLike);
     connection.on(WebcastEvent.CHAT, (data) => emitChat(data.user || data, data.comment));
     connection.on(WebcastEvent.GIFT, (data) => emitGift(data.user || data, data));
     connection.on('disconnected', () => {
